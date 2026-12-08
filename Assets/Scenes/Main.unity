@@ -1174,6 +1174,7 @@ GameObject:
   - component: {fileID: 145920881}
   - component: {fileID: 145920883}
   - component: {fileID: 145920882}
+  - component: {fileID: 2100000001}
   m_Layer: 5
   m_Name: RecipePanel
   m_TagString: Untagged
@@ -10580,6 +10581,7 @@ MonoBehaviour:
   selectedItemName: {fileID: 1784669701}
   selectedItemPrice: {fileID: 441115522}
   itemStatsText: {fileID: 1130277338}
+  recipeDisplay: {fileID: 2100000001}
 --- !u!4 &1530606102
 Transform:
   m_ObjectHideFlags: 0
@@ -14255,3 +14257,30 @@ SceneRoots:
   - {fileID: 92227940}
   - {fileID: 169626009}
   - {fileID: 1530606102}
+
+--- !u!114 &2100000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 145920880}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7b377bc655f1ff47a14cafd7a8b08a6, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::RecipeDisplayUI
+  recipeSlots:
+  - slotObject: {fileID: 1916350047}
+    componentIcon: {fileID: 1916350049}
+    componentName: {fileID: 1346060032}
+    componentPrice: {fileID: 698063870}
+  - slotObject: {fileID: 760239986}
+    componentIcon: {fileID: 760239988}
+    componentName: {fileID: 544234014}
+    componentPrice: {fileID: 1075259866}
+  - slotObject: {fileID: 1895728690}
+    componentIcon: {fileID: 1895728692}
+    componentName: {fileID: 1368097990}
+    componentPrice: {fileID: 1969401020}
+  totalCostText: {fileID: 2019098655}

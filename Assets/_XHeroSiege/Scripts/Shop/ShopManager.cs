@@ -24,6 +24,9 @@ public class ShopManager : MonoBehaviour
     [SerializeField] private TMP_Text selectedItemPrice;
     [SerializeField] private TMP_Text itemStatsText;
 
+    [Header("Recipe Display")]
+    [SerializeField] private RecipeDisplayUI recipeDisplay;
+
     private readonly List<GameObject> spawnedCards = new();
 
     private ShopCategoryData currentCategory;
@@ -156,6 +159,9 @@ public class ShopManager : MonoBehaviour
 
         selectedItem = item;
 
+        if (recipeDisplay != null)
+            recipeDisplay.DisplayRecipe(item);
+
         if (selectedItemIcon != null)
         {
             selectedItemIcon.sprite = item.itemIcon;
@@ -205,6 +211,9 @@ public class ShopManager : MonoBehaviour
     private void ClearItemDetails()
     {
         selectedItem = null;
+
+        if (recipeDisplay != null)
+            recipeDisplay.ClearRecipe();
 
         if (selectedItemIcon != null)
         {
