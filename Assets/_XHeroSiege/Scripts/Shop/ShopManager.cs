@@ -27,10 +27,17 @@ public class ShopManager : MonoBehaviour
     [Header("Recipe Display")]
     [SerializeField] private RecipeDisplayUI recipeDisplay;
 
+    [Header("Purchase and Selling")]
+    [SerializeField] private Button purchaseButton;
+    [SerializeField] private Button sellButton;
+    [SerializeField] private GoldManager goldManager;
+    [SerializeField] private InventoryManager inventoryManager;
+
     private readonly List<GameObject> spawnedCards = new();
 
-    private ShopCategoryData currentCategory;
     private ItemData selectedItem;
+    private int selectedInventorySlot = -1;
+    private bool selectedItemIsOwned;
 
     private void Start()
     {
@@ -40,18 +47,43 @@ public class ShopManager : MonoBehaviour
             closeButton.onClick.AddListener(CloseShop);
         }
 
+        if (purchaseButton != null)
+        {
+            purchaseButton.onClick.RemoveAllListeners();
+            purchaseButton.onClick.AddListener(PurchaseSelectedItem);
+        }
+
+        if (sellButton != null)
+        {
+            sellButton.onClick.RemoveAllListeners();
+            sellButton.onClick.AddListener(SellSelectedItem);
+        }
+
+        if (inventoryManager != null)
+        {
+            inventoryManager.OnItemSelected += OnInventoryItemSelected;
+        }
+
         SetupCategoryButtons();
 
         if (categories != null && categories.Length > 0)
-        {
             SelectCategory(0);
-        }
+
+        ClearItemDetails();
+    }
+
+    private void OnDestroy()
+    {
+        if (inventoryManager != null)
+            inventoryManager.OnItemSelected -= OnInventoryItemSelected;
     }
 
     public void OpenShop()
     {
         if (shopPanel != null)
             shopPanel.SetActive(true);
+
+        UpdateActionButtons();
     }
 
     public void CloseShop()
@@ -86,23 +118,21 @@ public class ShopManager : MonoBehaviour
             index >= categories.Length)
             return;
 
-        currentCategory = categories[index];
+        ShopCategoryData category = categories[index];
 
-        if (currentCategory == null)
+        if (category == null)
             return;
 
         ClearItemGrid();
         ClearItemDetails();
 
-        if (currentCategory.items == null)
+        if (category.items == null)
             return;
 
-        foreach (ItemData item in currentCategory.items)
+        foreach (ItemData item in category.items)
         {
-            if (item == null)
-                continue;
-
-            CreateItemCard(item);
+            if (item != null)
+                CreateItemCard(item);
         }
     }
 
@@ -139,7 +169,10 @@ public class ShopManager : MonoBehaviour
             priceText.text = item.goldCost + " GOLD";
 
         if (icon != null)
+        {
             icon.sprite = item.itemIcon;
+            icon.enabled = item.itemIcon != null;
+        }
 
         Button button = card.GetComponent<Button>();
 
@@ -147,21 +180,39 @@ public class ShopManager : MonoBehaviour
         {
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(
-                () => SelectItem(item)
+                () => SelectShopItem(item)
             );
         }
     }
 
-    private void SelectItem(ItemData item)
+    private void SelectShopItem(ItemData item)
     {
         if (item == null)
             return;
 
         selectedItem = item;
+        selectedInventorySlot = -1;
+        selectedItemIsOwned = false;
 
-        if (recipeDisplay != null)
-            recipeDisplay.DisplayRecipe(item);
+        DisplayItemDetails(item);
+        UpdateActionButtons();
+    }
 
+    private void OnInventoryItemSelected(int slotIndex, ItemData item)
+    {
+        if (item == null)
+            return;
+
+        selectedItem = item;
+        selectedInventorySlot = slotIndex;
+        selectedItemIsOwned = true;
+
+        DisplayItemDetails(item);
+        UpdateActionButtons();
+    }
+
+    private void DisplayItemDetails(ItemData item)
+    {
         if (selectedItemIcon != null)
         {
             selectedItemIcon.sprite = item.itemIcon;
@@ -195,6 +246,119 @@ public class ShopManager : MonoBehaviour
 
             itemStatsText.text = stats;
         }
+
+        if (recipeDisplay != null)
+            recipeDisplay.DisplayRecipe(item);
+    }
+
+    private void PurchaseSelectedItem()
+    {
+        if (selectedItem == null || selectedItemIsOwned)
+            return;
+
+        if (goldManager == null || inventoryManager == null)
+        {
+            Debug.LogError(
+                "ShopManager: GoldManager or InventoryManager is missing."
+            );
+            return;
+        }
+
+        if (!inventoryManager.HasFreeSlot())
+        {
+            Debug.LogWarning("Inventory is full. Purchase cancelled.");
+            return;
+        }
+
+        if (!goldManager.HasEnoughGold(selectedItem.goldCost))
+        {
+            Debug.LogWarning("Not enough gold.");
+            return;
+        }
+
+        ItemData purchasedItem = selectedItem;
+
+        if (!inventoryManager.TryAddItem(purchasedItem))
+            return;
+
+        if (!goldManager.SpendGold(purchasedItem.goldCost))
+        {
+            Debug.LogError("Gold deduction failed after adding item.");
+            return;
+        }
+
+        Debug.Log("Purchased: " + purchasedItem.itemName);
+
+        ClearItemDetails();
+    }
+
+    private void SellSelectedItem()
+    {
+        if (!selectedItemIsOwned ||
+            selectedItem == null ||
+            selectedInventorySlot < 0)
+            return;
+
+        if (goldManager == null || inventoryManager == null)
+        {
+            Debug.LogError(
+                "ShopManager: GoldManager or InventoryManager is missing."
+            );
+            return;
+        }
+
+        ItemData itemToSell = selectedItem;
+        int slotToSell = selectedInventorySlot;
+        int refund = itemToSell.sellGoldValue;
+
+        if (refund < 0)
+        {
+            Debug.LogWarning("Invalid item sell value.");
+            return;
+        }
+
+        if (inventoryManager.GetItem(slotToSell) != itemToSell)
+        {
+            Debug.LogWarning("Selected inventory item is no longer valid.");
+            ClearItemDetails();
+            return;
+        }
+
+        if (!inventoryManager.RemoveItem(slotToSell))
+            return;
+
+        goldManager.AddGold(refund);
+
+        Debug.Log(
+            "Sold " + itemToSell.itemName +
+            " for " + refund + " gold."
+        );
+
+        ClearItemDetails();
+    }
+
+    private void UpdateActionButtons()
+    {
+        bool canPurchase =
+            selectedItem != null &&
+            !selectedItemIsOwned &&
+            goldManager != null &&
+            inventoryManager != null &&
+            goldManager.HasEnoughGold(selectedItem.goldCost) &&
+            inventoryManager.HasFreeSlot();
+
+        bool canSell =
+            selectedItem != null &&
+            selectedItemIsOwned &&
+            selectedInventorySlot >= 0 &&
+            inventoryManager != null &&
+            inventoryManager.GetItem(selectedInventorySlot) == selectedItem;
+
+        if (purchaseButton != null)
+            purchaseButton.interactable = canPurchase;
+
+        if (sellButton != null)
+            sellButton.interactable = canSell;
     }
 
     private void ClearItemGrid()
@@ -211,9 +375,8 @@ public class ShopManager : MonoBehaviour
     private void ClearItemDetails()
     {
         selectedItem = null;
-
-        if (recipeDisplay != null)
-            recipeDisplay.ClearRecipe();
+        selectedInventorySlot = -1;
+        selectedItemIsOwned = false;
 
         if (selectedItemIcon != null)
         {
@@ -229,5 +392,10 @@ public class ShopManager : MonoBehaviour
 
         if (itemStatsText != null)
             itemStatsText.text = "";
+
+        if (recipeDisplay != null)
+            recipeDisplay.ClearRecipe();
+
+        UpdateActionButtons();
     }
 }

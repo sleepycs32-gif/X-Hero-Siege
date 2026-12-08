@@ -12,6 +12,9 @@ public class ItemData : ScriptableObject
     public Sprite itemIcon;
     public int goldCost;
 
+    [Header("Selling")]
+    public int sellGoldValue;
+
     [Header("Item Stats")]
     public string[] statLines;
 
